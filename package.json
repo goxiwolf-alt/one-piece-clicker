@@ -1,0 +1,12 @@
+{
+  "name": "one-piece-clicker-multi",
+  "version": "1.0.0",
+  "description": "Serveur multijoueur PvP pour One Piece Clicker",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "ws": "^8.18.0"
+  }
+}

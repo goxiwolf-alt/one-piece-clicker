@@ -1,0 +1,252 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>One Piece Clicker — La Quête du Roi des Pirates</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div class="bg-overlay"></div>
+
+  <!-- Barre supérieure -->
+  <header class="topbar">
+    <div class="brand">
+      <img src="assets/emblem.jpg" alt="Emblème Pirate" class="brand-emblem" />
+      <div>
+        <h1>ONE PIECE CLICKER</h1>
+        <span class="subtitle">À l'abordage de Grand Line !</span>
+      </div>
+    </div>
+
+    <div class="topbar-stats">
+      <div class="stat-pill">
+        <span class="stat-label">Rang Pirate</span>
+        <span id="pirate-rank" class="stat-value gold">Moussaillon</span>
+      </div>
+      <div class="stat-pill">
+        <span class="stat-label">Prime (Bounty)</span>
+        <span id="bounty-value" class="stat-value">0 ฿</span>
+      </div>
+      <div class="stat-pill">
+        <span class="stat-label">Ponéglyphes</span>
+        <span id="poneglyph-count" class="stat-value purple">0 (+0%)</span>
+      </div>
+    </div>
+
+    <div class="topbar-actions">
+      <button id="btn-sound" class="btn-icon" title="Activer/Couper le son">🔊</button>
+      <button id="btn-save" class="btn-small" title="Sauvegarder maintenant">💾 Sauver</button>
+      <button id="btn-reset" class="btn-small btn-danger" title="Réinitialiser la partie">🔄 Reset</button>
+    </div>
+  </header>
+
+  <!-- Contenu principal en 3 colonnes -->
+  <main class="game-layout">
+    <!-- COLONNE GAUCHE : Zone de clic -->
+    <section class="panel clicker-panel">
+      <div class="berry-counter">
+        <div class="berry-amount"><span id="berries-display">0</span> <span class="berry-symbol">฿</span></div>
+        <div class="berry-rates">
+          <span>⚡ <strong id="bps-display">0</strong> ฿/sec</span>
+          <span>👆 <strong id="bpc-display">1</strong> ฿/clic</span>
+        </div>
+      </div>
+
+      <!-- Effets actifs -->
+      <div id="active-buffs" class="active-buffs"></div>
+
+      <!-- Cible de clic -->
+      <div class="click-stage" id="click-stage">
+        <div class="click-aura"></div>
+        <button id="chest-btn" class="chest-btn" aria-label="Cliquer pour gagner des Berries">
+          <img src="assets/chest.jpg" alt="Coffre au Trésor One Piece" draggable="false" />
+        </button>
+      </div>
+
+      <!-- Jauge de Haki des Rois -->
+      <div class="haki-box">
+        <div class="haki-header">
+          <span>🔥 Haki des Rois</span>
+          <span id="haki-status">0%</span>
+        </div>
+        <div class="progress-track">
+          <div id="haki-bar" class="progress-fill haki-fill" style="width: 0%"></div>
+        </div>
+        <p class="haki-hint">Clique vite pour libérer le Haki (x2 pendant 8s) !</p>
+      </div>
+
+      <!-- Mini stats -->
+      <div class="mini-stats">
+        <div>Clics totaux : <strong id="total-clicks">0</strong></div>
+        <div>Critiques : <strong id="total-crits">0</strong></div>
+        <div>Fruits mangés : <strong id="total-fruits">0</strong></div>
+      </div>
+    </section>
+
+    <!-- COLONNE CENTRALE : Grand Line, Boss & Prestige -->
+    <section class="panel voyage-panel">
+      <div class="panel-header">
+        <h2>🧭 Navigation sur Grand Line</h2>
+        <span id="island-multiplier" class="badge">Multiplicateur : x1.0</span>
+      </div>
+
+      <!-- Carte de Navigation de Grand Line -->
+      <div class="nav-map-card">
+        <div class="nav-map-header">
+          <span>🗺️ Carte de Grand Line</span>
+          <span id="nav-map-progress" class="nav-map-progress">1 / 8 îles</span>
+        </div>
+        <div id="grandline-map" class="grandline-map">
+          <!-- Généré dynamiquement par game.js -->
+        </div>
+      </div>
+
+      <!-- Île actuelle -->
+      <div class="current-island-card">
+        <div class="island-info">
+          <div class="island-badge" id="island-sea">East Blue</div>
+          <h3 id="island-name">Île de Fuchsia</h3>
+          <p id="island-desc">Là où tout commence avec un simple chapeau de paille.</p>
+        </div>
+        <div class="island-progress-wrap">
+          <div class="island-next-label">
+            <span>Prochaine escale : <strong id="next-island-name">Loguetown</strong></span>
+            <span id="next-island-cost">500 ฿</span>
+          </div>
+          <button id="btn-travel" class="btn-primary" disabled>⛵ Hisser les voiles</button>
+        </div>
+      </div>
+
+      <!-- Duel de Boss -->
+      <div class="boss-card">
+        <div class="boss-header">
+          <div>
+            <span class="boss-tag">⚔️ AVIS DE RECHERCHE</span>
+            <h3 id="boss-name">Alvida</h3>
+          </div>
+          <span id="boss-reward" class="boss-reward">Récompense : 250 ฿</span>
+        </div>
+
+        <!-- Sélecteur de Boss sur l'île -->
+        <div id="boss-selector" class="boss-selector"></div>
+
+        <div id="boss-idle-view">
+          <p id="boss-desc" class="boss-desc">Défie le boss de l'île en 10 secondes ! Attention : si tu échoues, tu perds 20% de tes Berries.</p>
+          <button id="btn-start-boss" class="btn-boss">⚔️ Défier le Boss</button>
+        </div>
+
+        <div id="boss-fight-view" class="hidden">
+          <div class="boss-hp-row">
+            <span>PV du Boss : <strong id="boss-hp-text">100 / 100</strong></span>
+            <span class="boss-timer">⏱️ <strong id="boss-timer">10.0s</strong></span>
+          </div>
+          <div class="progress-track">
+            <div id="boss-hp-bar" class="progress-fill boss-fill" style="width: 100%"></div>
+          </div>
+          <button id="btn-hit-boss" class="btn-hit-boss">💥 ATTAQUER (GOMU GOMU) !</button>
+        </div>
+      </div>
+
+      <!-- Prestige : Nouvelle Ère -->
+      <div class="prestige-card">
+        <div class="prestige-info">
+          <h3>🌀 Nouvelle Ère (Prestige)</h3>
+          <p>Recommence ton aventure pour déchiffrer des <strong>Ponéglyphes</strong> (+15% de Berries permanents chacun).</p>
+          <div class="prestige-gain">
+            Ponéglyphes à gagner : <strong id="prestige-gain">0</strong>
+          </div>
+        </div>
+        <button id="btn-prestige" class="btn-prestige" disabled>✨ Nouvelle Ère</button>
+      </div>
+
+      <!-- Journal de bord -->
+      <div class="log-card">
+        <h3>📜 Journal de Bord</h3>
+        <ul id="game-log" class="game-log"></ul>
+      </div>
+    </section>
+
+    <!-- COLONNE DROITE : Boutique (Équipage, Améliorations, Succès) -->
+    <section class="panel shop-panel">
+      <div class="tabs">
+        <button class="tab-btn active" data-tab="crew">🏴‍☠️ Équipage</button>
+        <button class="tab-btn" data-tab="upgrades">⚡ Améliorations</button>
+        <button class="tab-btn" data-tab="achievements">🏆 Succès</button>
+        <button class="tab-btn" data-tab="multi">⚔️ Multi PvP</button>
+      </div>
+
+      <div id="tab-crew" class="tab-content active">
+        <div id="crew-list" class="shop-list"></div>
+      </div>
+
+      <div id="tab-upgrades" class="tab-content">
+        <div id="upgrades-list" class="shop-list"></div>
+      </div>
+
+      <div id="tab-achievements" class="tab-content">
+        <div id="achievements-list" class="achievements-list"></div>
+      </div>
+
+      <div id="tab-multi" class="tab-content">
+        <div class="multi-box">
+          <div class="multi-status-row">
+            <span id="multi-status" class="multi-status offline">🔴 Hors-ligne</span>
+            <button id="btn-multi-reconnect" class="btn-small">🔄 Connecter</button>
+          </div>
+
+          <div class="multi-name-row">
+            <input id="input-player-name" type="text" maxlength="20" placeholder="Ton pseudo de Capitaine..." />
+            <button id="btn-save-name" class="btn-buy">OK</button>
+          </div>
+
+          <!-- Défi reçu -->
+          <div id="pvp-invite-box" class="pvp-invite-box hidden">
+            <p id="pvp-invite-text">⚔️ Un pirate te défie en duel PvP !</p>
+            <div class="pvp-invite-actions">
+              <button id="btn-accept-pvp" class="btn-primary">⚔️ Accepter</button>
+              <button id="btn-decline-pvp" class="btn-small btn-danger">✖️ Refuser</button>
+            </div>
+          </div>
+
+          <!-- Arène PvP en cours -->
+          <div id="pvp-arena" class="pvp-arena hidden">
+            <div class="pvp-arena-header">
+              <span>⚔️ DUEL PVP vs <strong id="pvp-opp-name">Adversaire</strong></span>
+              <span class="boss-timer">⏱️ <strong id="pvp-timer">10.0s</strong></span>
+            </div>
+            <div class="pvp-scores">
+              <span>Toi : <strong id="pvp-my-score">0</strong></span>
+              <span>Adversaire : <strong id="pvp-opp-score">0</strong></span>
+            </div>
+            <div class="progress-track">
+              <div id="pvp-bar" class="progress-fill haki-fill" style="width: 50%"></div>
+            </div>
+            <button id="btn-pvp-hit" class="btn-hit-boss">💥 FRAPPER EN PVP !</button>
+          </div>
+
+          <!-- Liste des pirates connectés -->
+          <h4 class="multi-subtitle">🏴‍☠️ Pirates en ligne (Classement)</h4>
+          <div id="multi-players-list" class="multi-players-list"></div>
+
+          <!-- Chat rapide -->
+          <h4 class="multi-subtitle">💬 Taverne (Chat)</h4>
+          <div id="multi-chat-log" class="multi-chat-log"></div>
+          <div class="multi-name-row">
+            <input id="input-chat" type="text" maxlength="140" placeholder="Envoyer un message..." />
+            <button id="btn-send-chat" class="btn-buy">Envoyer</button>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Conteneur pour les Fruits du Démon flottants -->
+  <div id="floating-events"></div>
+
+  <!-- Toast de notification -->
+  <div id="toast-container" class="toast-container"></div>
+
+  <script src="game.js"></script>
+</body>
+</html>
