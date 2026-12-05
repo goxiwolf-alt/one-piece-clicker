@@ -1130,6 +1130,113 @@ button:disabled {
   padding-top: 6px;
 }
 
+/* ALBUM DES BOSS */
+.album-box {
+  width: min(640px, 92vw);
+  max-height: 82vh;
+  background: var(--panel-bg);
+  border: 2px solid var(--gold);
+  border-radius: 16px;
+  padding: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  box-shadow: var(--shadow);
+}
+
+.album-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  color: var(--gold);
+}
+
+.album-list {
+  overflow-y: auto;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 10px;
+}
+
+.album-island {
+  background: rgba(0, 0, 0, 0.35);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 10px;
+  padding: 10px;
+  font-size: 0.8rem;
+}
+
+.album-island.cleared {
+  border-color: var(--ocean);
+}
+
+/* ARÈNE CORRIDA */
+.corrida-card {
+  background: rgba(0, 0, 0, 0.28);
+  border: 1px solid rgba(255, 200, 87, 0.28);
+  border-radius: 12px;
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.corrida-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+}
+
+/* EFFETS HAKI & NAVIRE MARINE */
+@keyframes hakiShake {
+  0%, 100% { transform: translate(0, 0); }
+  25% { transform: translate(-4px, 3px); }
+  50% { transform: translate(4px, -3px); }
+  75% { transform: translate(-3px, -2px); }
+}
+
+.haki-shake {
+  animation: hakiShake 0.24s ease;
+}
+
+.marine-ship-spawn {
+  position: fixed;
+  width: 84px;
+  height: 84px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(230, 57, 70, 0.5), rgba(0, 0, 0, 0.45));
+  border: 3px solid var(--crimson);
+  box-shadow: 0 0 25px rgba(230, 57, 70, 0.8);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  z-index: 95;
+  cursor: pointer;
+  animation: bobbing 1.1s ease-in-out infinite;
+}
+
+/* THÈMES VISUELS PAR MER */
+body[data-sea="Île Céleste"] .bg-overlay {
+  background: radial-gradient(circle at 50% 20%, rgba(56, 189, 248, 0.35), rgba(10, 25, 47, 0.85));
+}
+body[data-sea="Triangle de Florian"] .bg-overlay {
+  background: radial-gradient(circle at 50% 20%, rgba(126, 34, 206, 0.38), rgba(9, 6, 20, 0.92));
+}
+body[data-sea="Quartier Général"] .bg-overlay,
+body[data-sea="Mer de Feu & Glace"] .bg-overlay {
+  background: radial-gradient(circle at 50% 20%, rgba(220, 38, 38, 0.32), rgba(16, 8, 12, 0.9));
+}
+body[data-sea="Fonds Marins"] .bg-overlay {
+  background: radial-gradient(circle at 50% 20%, rgba(20, 184, 166, 0.35), rgba(4, 18, 28, 0.9));
+}
+body[data-sea="Île du Futur"] .bg-overlay {
+  background: radial-gradient(circle at 50% 20%, rgba(34, 211, 238, 0.28), rgba(6, 12, 28, 0.92));
+}
+body[data-sea="Fin de Grand Line"] .bg-overlay {
+  background: radial-gradient(circle at 50% 20%, rgba(255, 200, 87, 0.32), rgba(16, 12, 6, 0.88));
+}
+
 /* FLOATING TEXT & DEVIL FRUIT */
 .floating-text {
   position: fixed;

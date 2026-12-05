@@ -35,6 +35,7 @@
     </div>
 
     <div class="topbar-actions">
+      <button id="btn-album" class="btn-small" title="Album des Boss vaincus">📖 Album</button>
       <button id="btn-wanted" class="btn-small" title="Voir mon avis de recherche">📜 Wanted</button>
       <button id="btn-sound" class="btn-icon" title="Activer/Couper le son">🔊</button>
       <button id="btn-save" class="btn-small" title="Sauvegarder maintenant">💾 Sauver</button>
@@ -171,6 +172,30 @@
         <button id="btn-prestige" class="btn-prestige" disabled>✨ Nouvelle Ère</button>
       </div>
 
+      <!-- Arène Corrida (Vagues) -->
+      <div class="corrida-card">
+        <div class="corrida-header">
+          <div>
+            <span class="boss-tag">🏟️ COLISÉE CORRIDA</span>
+            <h3 id="corrida-title">Vague 1 — Rebecca</h3>
+          </div>
+          <span id="corrida-streak" class="badge">Série : 0</span>
+        </div>
+        <div id="corrida-idle-view">
+          <button id="btn-start-corrida" class="btn-primary" style="width:100%">🏟️ Entrer dans l'Arène</button>
+        </div>
+        <div id="corrida-fight-view" class="hidden">
+          <div class="boss-hp-row">
+            <span>PV : <strong id="corrida-hp-text">200 / 200</strong></span>
+            <span class="boss-timer">⏱️ <strong id="corrida-timer">10.0s</strong></span>
+          </div>
+          <div class="progress-track">
+            <div id="corrida-hp-bar" class="progress-fill boss-fill" style="width: 100%"></div>
+          </div>
+          <button id="btn-hit-corrida" class="btn-hit-boss">⚔️ COMBATTRE !</button>
+        </div>
+      </div>
+
       <!-- Journal de bord -->
       <div class="log-card">
         <h3>📜 Journal de Bord</h3>
@@ -188,6 +213,13 @@
       </div>
 
       <div id="tab-crew" class="tab-content active">
+        <div class="devil-fruit-picker" style="border-color: rgba(46, 196, 182, 0.35); background: rgba(46, 196, 182, 0.08);">
+          <div class="df-picker-header" style="color: var(--ocean);">
+            <span>🚢 Navire Pirate</span>
+            <span id="ship-equipped-label" class="df-equipped">Barque</span>
+          </div>
+          <div id="ships-list" class="df-list"></div>
+        </div>
         <div id="crew-list" class="shop-list"></div>
       </div>
 
@@ -318,6 +350,17 @@
       <div id="wanted-bounty" class="wanted-bounty">฿ 0 -</div>
       <div id="wanted-extra" class="wanted-extra">Fruit : Aucun • Victoires PvP : 0</div>
       <div class="wanted-marine">MARINE</div>
+    </div>
+  </div>
+
+  <!-- Modale Album des Boss -->
+  <div id="album-modal" class="wanted-modal hidden">
+    <div class="album-box">
+      <div class="album-header">
+        <h3>📖 Album des Boss (+5% BPS / île libérée)</h3>
+        <button id="btn-close-album" class="btn-small btn-danger">✖</button>
+      </div>
+      <div id="album-list" class="album-list"></div>
     </div>
   </div>
 

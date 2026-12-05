@@ -270,6 +270,15 @@ function playTone(freq, duration = 0.07, type = "sine", vol = 0.08) {
   } catch {}
 }
 
+const SHIPS_DATA = [
+  { id: "barque", name: "Barque", icon: "⛵", cost: 0, bpsMult: 1.0, bossMult: 1.0, desc: "Embarcation de départ" },
+  { id: "merry", name: "Going Merry", icon: "🐑", cost: 2500, bpsMult: 1.15, bossMult: 1.05, desc: "+15% BPS • +5% Boss" },
+  { id: "sunny_ship", name: "Thousand Sunny", icon: "🦁", cost: 45000, bpsMult: 1.3, bossMult: 1.15, desc: "+30% BPS • +15% Boss" },
+  { id: "polar", name: "Polar Tang", icon: "🚤", cost: 650000, bpsMult: 1.45, bossMult: 1.25, desc: "+45% BPS • +25% Boss" },
+  { id: "mobydick", name: "Moby Dick", icon: "🐳", cost: 18000000, bpsMult: 1.7, bossMult: 1.4, desc: "+70% BPS • +40% Boss" },
+  { id: "orojackson", name: "Oro Jackson", icon: "👑", cost: 500000000, bpsMult: 2.2, bossMult: 1.75, desc: "+120% BPS • +75% Boss" }
+];
+
 function createDefaultState() {
   return {
     berries: 0,
@@ -286,6 +295,10 @@ function createDefaultState() {
     achievements: {},
     ownedFruits: {},
     activeFruit: null,
+    ownedShips: { barque: true },
+    activeShip: "barque",
+    corridaStreak: 0,
+    lastSavedAt: Date.now(),
     pvpWins: 0
   };
 }
@@ -296,6 +309,18 @@ function formatNum(n) {
   const tier = Math.min(Math.floor(Math.log10(n) / 3), units.length - 1);
   const scaled = n / Math.pow(10, tier * 3);
   return scaled.toFixed(2).replace(".", ",") + " " + units[tier];
+}
+
+function getAlbumBonusMultiplier() {
+  let cleared = 0;
+  ISLANDS.forEach((isl, idx) => {
+    if ((state.islandBossProgress[idx] || 0) >= isl.bosses.length) cleared++;
+  });
+  return 1 + cleared * 0.05;
+}
+
+function getActiveShip() {
+  return SHIPS_DATA.find((s) => s.id === state.activeShip) || SHIPS_DATA[0];
 }
 
 function getGlobalMultiplier() {
@@ -316,6 +341,8 @@ function getBaseBps() {
   if (state.upgrades.clima) bps *= 1.35;
   if (state.upgrades.sunny) bps *= 1.5;
   if (myAlliance) bps *= 1.1;
+  bps *= getActiveShip().bpsMult;
+  bps *= getAlbumBonusMultiplier();
   return bps * getGlobalMultiplier();
 }
 
@@ -342,6 +369,7 @@ function getBossDamageMultiplier() {
   if (state.upgrades.gear4) mult *= 2.5;
   if (state.upgrades.haki_royal_atk) mult *= 3;
   if (state.activeFruit === "gura") mult *= 1.5;
+  mult *= getActiveShip().bossMult;
   return mult;
 }
 
@@ -395,6 +423,7 @@ document.getElementById("chest-btn").addEventListener("click", (e) => {
     gain *= 3;
     state.totalCrits++;
     playTone(660, 0.12, "triangle", 0.12);
+    triggerHakiEffect();
   } else {
     playTone(420 + Math.random() * 80, 0.05, "sine", 0.06);
   }
@@ -633,6 +662,7 @@ document.querySelectorAll(".tab-btn").forEach((btn) => {
 function renderShop() {
   const crewList = document.getElementById("crew-list");
   crewList.innerHTML = "";
+  renderShips();
   for (const c of CREW_DATA) {
     const count = state.crew[c.id] || 0;
     const cost = getCrewCost(c);
@@ -755,7 +785,7 @@ function renderNavMap() {
     node.innerHTML = `
       <div class="map-dot">
         <span>${statusClass === "locked" ? "🔒" : island.icon}</span>
-        ${statusClass === "current" ? '<span class="map-ship" title="Tu es ici !">⛵</span>' : ""}
+        ${statusClass === "current" ? `<span class="map-ship" title="Tu es ici !">${getActiveShip().icon}</span>` : ""}
       </div>
       <span class="map-label">${island.name}</span>
     `;
@@ -848,8 +878,9 @@ function updateUI() {
   // Cooldowns des compétences actives
   updateSkillButtons(now);
 
-  // Île
+  // Île & Thème visuel par mer
   const island = ISLANDS[state.islandIndex];
+  document.body.setAttribute("data-sea", island.sea);
   document.getElementById("island-sea").textContent = island.sea;
   document.getElementById("island-name").textContent = island.name;
   document.getElementById("island-desc").textContent = island.desc;
@@ -910,8 +941,9 @@ function updateUI() {
   });
 }
 
-// Sauvegarde
+// Sauvegarde & Gains Hors-Ligne
 function saveGame() {
+  state.lastSavedAt = Date.now();
   localStorage.setItem(SAVE_KEY, JSON.stringify(state));
 }
 
@@ -921,6 +953,22 @@ function loadGame() {
     if (raw) {
       const parsed = JSON.parse(raw);
       state = { ...createDefaultState(), ...parsed };
+      if (!state.ownedShips) state.ownedShips = { barque: true };
+      if (!state.activeShip) state.activeShip = "barque";
+      if (state.lastSavedAt) {
+        const elapsedSec = Math.min(8 * 3600, Math.floor((Date.now() - state.lastSavedAt) / 1000));
+        if (elapsedSec >= 30) {
+          const offlineGain = Math.floor((getBaseBps() * 0.5) * elapsedSec);
+          if (offlineGain > 0) {
+            state.berries += offlineGain;
+            state.lifetimeBerries += offlineGain;
+            setTimeout(() => {
+              showToast(`💤 Gains hors-ligne (${Math.floor(elapsedSec / 60)} min) : +${formatNum(offlineGain)} ฿ !`);
+              addLog(`💤 Ton équipage a amassé +${formatNum(offlineGain)} ฿ pendant ton absence !`);
+            }, 600);
+          }
+        }
+      }
     }
   } catch {}
 }
@@ -974,6 +1022,7 @@ loadGame();
 renderNavMap();
 renderBossSelector();
 renderShop();
+updateCorridaHeader();
 updateUI();
 addLog("🏴‍☠️ À l'abordage ! Clique sur le coffre pour amasser des Berries !");
 
@@ -1155,6 +1204,214 @@ document.getElementById("btn-close-wanted")?.addEventListener("click", () => {
 });
 
 // ==========================================
+// NAVIRES, HAKI FX, MARINE, ALBUM & CORRIDA
+// ==========================================
+function triggerHakiEffect() {
+  const stage = document.getElementById("click-stage");
+  if (!stage) return;
+  stage.classList.remove("haki-shake");
+  void stage.offsetWidth;
+  stage.classList.add("haki-shake");
+}
+
+function renderShips() {
+  const container = document.getElementById("ships-list");
+  const label = document.getElementById("ship-equipped-label");
+  if (!container || !label) return;
+  const active = getActiveShip();
+  label.textContent = `${active.icon} ${active.name}`;
+  container.innerHTML = "";
+
+  SHIPS_DATA.forEach((s) => {
+    const owned = !!state.ownedShips[s.id];
+    const isEquipped = state.activeShip === s.id;
+    const btn = document.createElement("button");
+    btn.className = "df-btn" + (isEquipped ? " active" : "");
+    btn.disabled = !owned && state.berries < s.cost;
+    btn.innerHTML = `
+      <div><strong>${s.icon} ${s.name}</strong></div>
+      <div class="shop-meta">${s.desc}</div>
+      <div style="margin-top:4px;color:var(--ocean);font-weight:700;">
+        ${isEquipped ? "Équipé ✓" : owned ? "Équiper" : formatNum(s.cost) + " ฿"}
+      </div>
+    `;
+    btn.addEventListener("click", () => {
+      if (!state.ownedShips[s.id]) {
+        if (state.berries < s.cost) return;
+        state.berries -= s.cost;
+        state.ownedShips[s.id] = true;
+        addLog(`🚢 Nouveau navire acheté : ${s.name} !`);
+        showToast(`🚢 ${s.name} rejoint ta flotte !`);
+      }
+      state.activeShip = s.id;
+      playTone(580, 0.14, "triangle", 0.1);
+      renderShips();
+      renderNavMap();
+      updateUI();
+    });
+    container.appendChild(btn);
+  });
+}
+
+function spawnMarineShip() {
+  const container = document.getElementById("floating-events");
+  const ship = document.createElement("div");
+  ship.className = "marine-ship-spawn";
+  let hp = 3;
+  ship.innerHTML = `<span style="font-size:1.7rem;">🚢</span><span style="font-size:0.7rem;font-weight:800;">MARINE (3)</span>`;
+  ship.style.left = (80 + Math.random() * (window.innerWidth - 180)) + "px";
+  ship.style.top = (90 + Math.random() * (window.innerHeight - 200)) + "px";
+
+  let sunk = false;
+  ship.addEventListener("click", () => {
+    hp--;
+    playTone(320, 0.08, "square", 0.08);
+    if (hp <= 0) {
+      sunk = true;
+      const reward = Math.max(200, getBaseBps() * 20 + getBaseBpc() * 20);
+      state.berries += reward;
+      state.lifetimeBerries += reward;
+      triggerHakiEffect();
+      showToast(`💥 Navire de la Marine coulé ! +${formatNum(reward)} ฿ !`);
+      addLog(`💥 Navire de la Marine coulé ! +${formatNum(reward)} ฿`);
+      ship.remove();
+      updateUI();
+    } else {
+      ship.innerHTML = `<span style="font-size:1.7rem;">🚢</span><span style="font-size:0.7rem;font-weight:800;">MARINE (${hp})</span>`;
+    }
+  });
+
+  container.appendChild(ship);
+  setTimeout(() => {
+    if (!sunk && ship.parentNode) {
+      ship.remove();
+      const stolen = Math.floor(state.berries * 0.05);
+      if (stolen > 0) {
+        state.berries = Math.max(0, state.berries - stolen);
+        showToast(`⚓ La Marine t'a pillé -${formatNum(stolen)} ฿ !`);
+        addLog(`⚓ Navire de la Marine enfui (-${formatNum(stolen)} ฿).`);
+        updateUI();
+      }
+    }
+  }, 10000);
+}
+
+setInterval(() => {
+  if (Math.random() < 0.5) spawnMarineShip();
+}, 90000);
+
+function renderAlbum() {
+  const list = document.getElementById("album-list");
+  if (!list) return;
+  list.innerHTML = "";
+  ISLANDS.forEach((isl, idx) => {
+    const prog = state.islandBossProgress[idx] || 0;
+    const cleared = prog >= isl.bosses.length;
+    const div = document.createElement("div");
+    div.className = "album-island" + (cleared ? " cleared" : "");
+    const bossesHtml = isl.bosses.map((b, bIdx) => {
+      const done = bIdx < prog;
+      return `<div>${done ? "✅" : "🔒"} ${b.name} ${b.isLogia ? "🌀" : ""}</div>`;
+    }).join("");
+    div.innerHTML = `
+      <div><strong>${isl.icon} ${isl.name}</strong> (${prog}/${isl.bosses.length}) ${cleared ? "✨ +5% BPS" : ""}</div>
+      <div style="margin-top:6px;color:var(--text-muted);">${bossesHtml}</div>
+    `;
+    list.appendChild(div);
+  });
+}
+
+document.getElementById("btn-album")?.addEventListener("click", () => {
+  renderAlbum();
+  document.getElementById("album-modal").classList.remove("hidden");
+});
+
+document.getElementById("btn-close-album")?.addEventListener("click", () => {
+  document.getElementById("album-modal").classList.add("hidden");
+});
+
+// Arène Corrida (Vagues infinies)
+const CORRIDA_FIGHTERS = [
+  { name: "Rebecca", baseHp: 200 },
+  { name: "Bartolomeo", baseHp: 500 },
+  { name: "Cavendish", baseHp: 1200 },
+  { name: "Don Chinjao", baseHp: 3000 },
+  { name: "Sabo (Flamme)", baseHp: 8000 }
+];
+let corridaFight = { active: false, hp: 0, maxHp: 0, timeLeft: 0, timer: null };
+
+function updateCorridaHeader() {
+  const streak = state.corridaStreak || 0;
+  const f = CORRIDA_FIGHTERS[streak % CORRIDA_FIGHTERS.length];
+  const titleEl = document.getElementById("corrida-title");
+  const streakEl = document.getElementById("corrida-streak");
+  if (titleEl) titleEl.textContent = `Vague ${streak + 1} — ${f.name}`;
+  if (streakEl) streakEl.textContent = `Série : ${streak}`;
+}
+
+document.getElementById("btn-start-corrida")?.addEventListener("click", () => {
+  if (corridaFight.active) return;
+  const streak = state.corridaStreak || 0;
+  const f = CORRIDA_FIGHTERS[streak % CORRIDA_FIGHTERS.length];
+  const mult = Math.pow(1.8, streak);
+  corridaFight.active = true;
+  corridaFight.maxHp = Math.floor(f.baseHp * mult);
+  corridaFight.hp = corridaFight.maxHp;
+  corridaFight.timeLeft = 10.0;
+
+  document.getElementById("corrida-idle-view").classList.add("hidden");
+  document.getElementById("corrida-fight-view").classList.remove("hidden");
+  updateCorridaUI();
+
+  corridaFight.timer = setInterval(() => {
+    corridaFight.timeLeft -= 0.1;
+    if (corridaFight.timeLeft <= 0) {
+      clearInterval(corridaFight.timer);
+      corridaFight.active = false;
+      state.corridaStreak = 0;
+      document.getElementById("corrida-fight-view").classList.add("hidden");
+      document.getElementById("corrida-idle-view").classList.remove("hidden");
+      showToast("🏟️ Éliminé de l'Arène Corrida ! Série remise à 0.");
+      updateCorridaHeader();
+    } else {
+      updateCorridaUI();
+    }
+  }, 100);
+});
+
+document.getElementById("btn-hit-corrida")?.addEventListener("click", (e) => {
+  if (!corridaFight.active) return;
+  const dmg = Math.max(10, getBaseBpc() * getBossDamageMultiplier());
+  corridaFight.hp = Math.max(0, corridaFight.hp - dmg);
+  playTone(390 + Math.random() * 100, 0.05, "square", 0.07);
+  spawnFloatingText(e.clientX, e.clientY - 10, `-${formatNum(dmg)} PV`, true);
+
+  if (corridaFight.hp <= 0) {
+    clearInterval(corridaFight.timer);
+    corridaFight.active = false;
+    state.corridaStreak = (state.corridaStreak || 0) + 1;
+    const reward = Math.max(120, Math.floor(corridaFight.maxHp * 0.6));
+    state.berries += reward;
+    state.lifetimeBerries += reward;
+    triggerHakiEffect();
+    document.getElementById("corrida-fight-view").classList.add("hidden");
+    document.getElementById("corrida-idle-view").classList.remove("hidden");
+    showToast(`🏟️ Vague ${state.corridaStreak} gagnée ! +${formatNum(reward)} ฿ !`);
+    addLog(`🏟️ Arène Corrida : Vague ${state.corridaStreak} remportée (+${formatNum(reward)} ฿) !`);
+    updateCorridaHeader();
+    updateUI();
+  } else {
+    updateCorridaUI();
+  }
+});
+
+function updateCorridaUI() {
+  document.getElementById("corrida-hp-text").textContent = `${formatNum(corridaFight.hp)} / ${formatNum(corridaFight.maxHp)}`;
+  document.getElementById("corrida-timer").textContent = `${corridaFight.timeLeft.toFixed(1)}s`;
+  document.getElementById("corrida-hp-bar").style.width = `${Math.max(0, (corridaFight.hp / corridaFight.maxHp) * 100)}%`;
+}
+
+// ==========================================
 // MULTIJOUEUR, RAID, ALLIANCES & PVP (WebSocket)
 // ==========================================
 const NAME_KEY = "one_piece_clicker_name";
@@ -1235,10 +1492,29 @@ function renderOnlinePlayers(list) {
         <div><strong>#${idx + 1} ${escapeHtml(p.name)}</strong> ${p.alliance ? `[${escapeHtml(p.alliance)}]` : ""} ${isMe ? "(Toi)" : ""}</div>
         <div class="shop-meta">${escapeHtml(p.rank)} • ${escapeHtml(p.island)} • ${formatNum(p.bounty)} ฿</div>
       </div>
-      ${isMe ? "" : `<button class="btn-buy" data-challenge="${p.id}" ${p.inDuel || activePvpDuelId ? "disabled" : ""}>${p.inDuel ? "En duel" : "⚔️ Défier"}</button>`}
+      ${isMe ? "" : `
+        <div style="display:flex;gap:4px;">
+          <button class="btn-small" data-gift="${p.id}" title="Offrir 10% de tes Berries (min 100 ฿)">🎁</button>
+          <button class="btn-buy" data-challenge="${p.id}" ${p.inDuel || activePvpDuelId ? "disabled" : ""}>${p.inDuel ? "En duel" : "⚔️ Défier"}</button>
+        </div>`}
     `;
     row.querySelector("[data-wanted-idx]").addEventListener("click", () => openWantedModal(p));
     container.appendChild(row);
+  });
+
+  container.querySelectorAll("button[data-gift]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const targetId = Number(btn.dataset.gift);
+      const gift = Math.min(Math.floor(state.berries), Math.max(100, Math.floor(state.berries * 0.1)));
+      if (gift <= 0 || state.berries < gift) {
+        showToast("Pas assez de Berries pour offrir un cadeau !");
+        return;
+      }
+      state.berries -= gift;
+      sendWs({ type: "send_gift", targetId, amount: gift });
+      showToast(`🎁 Cadeau de ${formatNum(gift)} ฿ envoyé !`);
+      updateUI();
+    });
   });
 
   container.querySelectorAll("button[data-challenge]").forEach((btn) => {
@@ -1340,6 +1616,13 @@ function connectMulti() {
       appendChatLine(msg.sender, msg.text);
     } else if (msg.type === "error") {
       showToast("⚠️ " + msg.message);
+    } else if (msg.type === "gift_received") {
+      state.berries += msg.amount;
+      state.lifetimeBerries += msg.amount;
+      playTone(880, 0.2, "sine", 0.12);
+      showToast(`🎁 ${msg.fromName} t'a offert +${formatNum(msg.amount)} ฿ !`);
+      addLog(`🎁 Cadeau reçu de ${msg.fromName} : +${formatNum(msg.amount)} ฿`);
+      updateUI();
     } else if (msg.type === "challenge_received") {
       pendingChallengerId = msg.fromId;
       pendingChallengeBet = msg.bet || 0;

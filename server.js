@@ -437,6 +437,15 @@ wss.on("connection", (ws) => {
       broadcastAlliances();
       broadcastPlayers();
     }
+
+    if (msg.type === "send_gift" && typeof msg.targetId === "number") {
+      const targetWs = findWsById(msg.targetId);
+      const target = targetWs ? players.get(targetWs) : null;
+      const amount = Math.floor(Number(msg.amount) || 0);
+      if (!target || target.id === player.id || amount <= 0) return;
+      send(targetWs, { type: "gift_received", fromName: player.name, amount });
+      broadcast({ type: "chat", sender: "🎁 Cadeau", text: `${player.name} a offert ${amount.toLocaleString("fr-FR")} ฿ à ${target.name} !` });
+    }
   });
 
   ws.on("close", () => {
