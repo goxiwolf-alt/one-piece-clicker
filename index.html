@@ -35,6 +35,7 @@
     </div>
 
     <div class="topbar-actions">
+      <button id="btn-wanted" class="btn-small" title="Voir mon avis de recherche">📜 Wanted</button>
       <button id="btn-sound" class="btn-icon" title="Activer/Couper le son">🔊</button>
       <button id="btn-save" class="btn-small" title="Sauvegarder maintenant">💾 Sauver</button>
       <button id="btn-reset" class="btn-small btn-danger" title="Réinitialiser la partie">🔄 Reset</button>
@@ -74,6 +75,16 @@
           <div id="haki-bar" class="progress-fill haki-fill" style="width: 0%"></div>
         </div>
         <p class="haki-hint">Clique vite pour libérer le Haki (x2 pendant 8s) !</p>
+      </div>
+
+      <!-- Compétences Actives -->
+      <div class="skills-box">
+        <div class="skills-title">⚡ Compétences Actives</div>
+        <div class="skills-grid">
+          <button id="skill-redhawk" class="skill-btn" title="Grosse attaque de feu sur le Boss + clic x10">🔥 Red Hawk</button>
+          <button id="skill-asura" class="skill-btn" title="100% de Coups Critiques pendant 6s">⚔️ Asura</button>
+          <button id="skill-clima" class="skill-btn" title="Pluie de Berries instantanée (+15s de BPS)">🌩️ Orage</button>
+        </div>
       </div>
 
       <!-- Mini stats -->
@@ -181,6 +192,13 @@
       </div>
 
       <div id="tab-upgrades" class="tab-content">
+        <div class="devil-fruit-picker">
+          <div class="df-picker-header">
+            <span>🍇 Fruit du Démon Permanent</span>
+            <span id="df-equipped-label" class="df-equipped">Aucun</span>
+          </div>
+          <div id="df-list" class="df-list"></div>
+        </div>
         <div id="upgrades-list" class="shop-list"></div>
       </div>
 
@@ -198,6 +216,38 @@
           <div class="multi-name-row">
             <input id="input-player-name" type="text" maxlength="20" placeholder="Ton pseudo de Capitaine..." />
             <button id="btn-save-name" class="btn-buy">OK</button>
+          </div>
+
+          <!-- Raid Boss Mondial Coopératif -->
+          <div class="raid-card">
+            <div class="raid-header">
+              <span>🚨 Raid Mondial Coopératif</span>
+              <button id="btn-start-raid" class="btn-small">Lancer</button>
+            </div>
+            <div id="raid-active-view" class="hidden">
+              <div class="boss-hp-row">
+                <strong id="raid-boss-name">Kaido</strong>
+                <span class="boss-timer">⏱️ <strong id="raid-timer">30.0s</strong></span>
+              </div>
+              <div class="progress-track">
+                <div id="raid-hp-bar" class="progress-fill boss-fill" style="width: 100%"></div>
+              </div>
+              <div class="raid-hp-text" id="raid-hp-text">150 000 / 150 000</div>
+              <button id="btn-raid-hit" class="btn-hit-boss">💥 ATTAQUER LE RAID !</button>
+            </div>
+            <p id="raid-idle-text" class="shop-meta">Affrontez un Empereur ensemble pour un gros butin !</p>
+          </div>
+
+          <!-- Mise PvP -->
+          <div class="multi-bet-row">
+            <label for="select-pvp-bet">💰 Mise PvP :</label>
+            <select id="select-pvp-bet">
+              <option value="0">Amical (0 ฿)</option>
+              <option value="1000">1 000 ฿</option>
+              <option value="25000">25 000 ฿</option>
+              <option value="500000">500 000 ฿</option>
+              <option value="15pct" selected>15% des Berries</option>
+            </select>
           </div>
 
           <!-- Défi reçu -->
@@ -226,8 +276,21 @@
           </div>
 
           <!-- Liste des pirates connectés -->
-          <h4 class="multi-subtitle">🏴‍☠️ Pirates en ligne (Classement)</h4>
+          <h4 class="multi-subtitle">🏴‍☠️ Pirates en ligne</h4>
           <div id="multi-players-list" class="multi-players-list"></div>
+
+          <!-- Alliances / Équipages -->
+          <h4 class="multi-subtitle">🤝 Alliances / Équipages (+10% BPS)</h4>
+          <div class="multi-name-row">
+            <input id="input-alliance-name" type="text" maxlength="18" placeholder="Nom de l'alliance..." />
+            <button id="btn-join-alliance" class="btn-buy">Rejoindre</button>
+            <button id="btn-leave-alliance" class="btn-small btn-danger">Quitter</button>
+          </div>
+          <div id="multi-alliances-list" class="multi-players-list"></div>
+
+          <!-- Top 10 Persistant -->
+          <h4 class="multi-subtitle">🏆 Top 10 Légendes (Persistant)</h4>
+          <div id="persistent-leaderboard" class="multi-players-list"></div>
 
           <!-- Chat rapide -->
           <h4 class="multi-subtitle">💬 Taverne (Chat)</h4>
@@ -240,6 +303,23 @@
       </div>
     </section>
   </main>
+
+  <!-- Modale Affiche WANTED -->
+  <div id="wanted-modal" class="wanted-modal hidden">
+    <div class="wanted-poster">
+      <button id="btn-close-wanted" class="wanted-close">✖</button>
+      <div class="wanted-title">WANTED</div>
+      <div class="wanted-sub">DEAD OR ALIVE</div>
+      <div class="wanted-avatar-frame">
+        <img src="assets/emblem.jpg" alt="Avis de recherche" />
+      </div>
+      <div id="wanted-name" class="wanted-name">MONKEY D. LUFFY</div>
+      <div id="wanted-rank" class="wanted-rank">Moussaillon</div>
+      <div id="wanted-bounty" class="wanted-bounty">฿ 0 -</div>
+      <div id="wanted-extra" class="wanted-extra">Fruit : Aucun • Victoires PvP : 0</div>
+      <div class="wanted-marine">MARINE</div>
+    </div>
+  </div>
 
   <!-- Conteneur pour les Fruits du Démon flottants -->
   <div id="floating-events"></div>

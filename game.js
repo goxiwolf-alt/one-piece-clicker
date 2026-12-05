@@ -176,12 +176,22 @@ const ACHIEVEMENTS_DATA = [
   { id: "grandline", name: "Roi des Pirates", desc: "Atteindre Laugh Tale.", icon: "👑", check: s => s.islandIndex >= ISLANDS.length - 1 }
 ];
 
+const PERMANENT_FRUITS = [
+  { id: "gomu", name: "Gomu Gomu no Mi", desc: "Clics +35%", icon: "🟣", cost: 1500 },
+  { id: "mera", name: "Mera Mera no Mi", desc: "Brûle les Boss (-2% PV/s)", icon: "🔥", cost: 8000 },
+  { id: "gura", name: "Gura Gura no Mi", desc: "Dégâts Boss & PvP +50%", icon: "💥", cost: 35000 },
+  { id: "ope", name: "Ope Ope no Mi", desc: "Butin Boss & PvP +25%", icon: "💠", cost: 120000 }
+];
+
 // État du jeu
 let state = createDefaultState();
 let selectedBossIndex = 0;
 let hakiCharge = 0;
 let hakiActiveUntil = 0;
 let frenzyActiveUntil = 0;
+let asuraActiveUntil = 0;
+let skillCooldowns = { redhawk: 0, asura: 0, clima: 0 };
+let myAlliance = "";
 let soundEnabled = true;
 
 // Boss actif
@@ -225,7 +235,10 @@ function createDefaultState() {
     poneglyphs: 0,
     crew: {},
     upgrades: {},
-    achievements: {}
+    achievements: {},
+    ownedFruits: {},
+    activeFruit: null,
+    pvpWins: 0
   };
 }
 
@@ -254,6 +267,7 @@ function getBaseBps() {
   }
   if (state.upgrades.clima) bps *= 1.35;
   if (state.upgrades.sunny) bps *= 1.5;
+  if (myAlliance) bps *= 1.1;
   return bps * getGlobalMultiplier();
 }
 
@@ -265,6 +279,7 @@ function getBaseBpc() {
   if (state.upgrades.haki_arm) bpc *= 2;
   if (state.upgrades.gear2) bpc *= 2;
   if (state.upgrades.gear4) bpc *= 1.5;
+  if (state.activeFruit === "gomu") bpc *= 1.35;
   // Bonus synergie doux : 0.5% du BPS ajouté au clic
   bpc += getBaseBps() * 0.005;
   return Math.max(1, bpc * getGlobalMultiplier());
@@ -278,10 +293,12 @@ function getBossDamageMultiplier() {
   if (state.upgrades.gear3) mult *= 2;
   if (state.upgrades.gear4) mult *= 2.5;
   if (state.upgrades.haki_royal_atk) mult *= 3;
+  if (state.activeFruit === "gura") mult *= 1.5;
   return mult;
 }
 
 function getCritChance() {
+  if (Date.now() < asuraActiveUntil) return 1.0;
   let c = 0.05;
   if (state.upgrades.santoryu) c += 0.05;
   if (state.upgrades.haki_obs) c += 0.10;
@@ -374,7 +391,7 @@ document.getElementById("btn-travel").addEventListener("click", () => {
   state.berries -= nextIsland.cost;
   state.islandIndex = nextIdx;
   selectedBossIndex = 0;
-  playTone(523, 0.15, "triangle", 0.12);
+  playSeaFanfare(nextIsland.sea);
   addLog(`⛵ Bienvenue à ${nextIsland.name} (${nextIsland.sea}) ! Multiplicateur x${nextIsland.mult}`);
   showToast(`⛵ Nouvelle escale : ${nextIsland.name} !`);
   renderNavMap();
@@ -407,6 +424,13 @@ document.getElementById("btn-start-boss").addEventListener("click", () => {
 
   bossFight.intervalId = setInterval(() => {
     bossFight.timeLeft -= 0.1;
+    if (state.activeFruit === "mera" && bossFight.hp > 0) {
+      bossFight.hp = Math.max(0, bossFight.hp - bossFight.maxHp * 0.002);
+      if (bossFight.hp <= 0) {
+        endBossFight(true);
+        return;
+      }
+    }
     if (bossFight.timeLeft <= 0) {
       endBossFight(false);
     } else {
@@ -440,7 +464,8 @@ function endBossFight(victory) {
   const island = ISLANDS[state.islandIndex];
   const boss = getCurrentBoss();
   if (victory) {
-    const reward = boss.reward * (1 + state.poneglyphs * 0.10);
+    const opeMult = state.activeFruit === "ope" ? 1.25 : 1;
+    const reward = boss.reward * (1 + state.poneglyphs * 0.10) * opeMult;
     state.berries += reward;
     state.lifetimeBerries += reward;
     state.bossesDefeated++;
@@ -594,6 +619,7 @@ function renderShop() {
 
   const upgList = document.getElementById("upgrades-list");
   upgList.innerHTML = "";
+  renderDevilFruits();
   for (const u of UPGRADES_DATA) {
     const owned = !!state.upgrades[u.id];
     const item = document.createElement("div");
@@ -763,6 +789,16 @@ function updateUI() {
     const rem = Math.ceil((frenzyActiveUntil - now) / 1000);
     buffsEl.innerHTML += `<span class="buff-badge">🍇 Fruit x3 (${rem}s)</span>`;
   }
+  if (now < asuraActiveUntil) {
+    const rem = Math.ceil((asuraActiveUntil - now) / 1000);
+    buffsEl.innerHTML += `<span class="buff-badge">⚔️ Asura 100% Crit (${rem}s)</span>`;
+  }
+  if (myAlliance) {
+    buffsEl.innerHTML += `<span class="buff-badge">🤝 ${escapeHtml(myAlliance)} (+10%)</span>`;
+  }
+
+  // Cooldowns des compétences actives
+  updateSkillButtons(now);
 
   // Île
   const island = ISLANDS[state.islandIndex];
@@ -894,12 +930,182 @@ updateUI();
 addLog("🏴‍☠️ À l'abordage ! Clique sur le coffre pour amasser des Berries !");
 
 // ==========================================
-// MULTIJOUEUR & PVP (WebSocket)
+// FRUITS PERMANENTS, COMPÉTENCES, WANTED & DEN DEN MUSHI
+// ==========================================
+function playSeaFanfare(sea) {
+  const notes = {
+    "East Blue": [523, 659],
+    "Grand Line": [587, 740],
+    "Île Céleste": [659, 880],
+    "Nouveau Monde": [440, 554, 659]
+  };
+  const seq = notes[sea] || [523, 659];
+  seq.forEach((f, i) => setTimeout(() => playTone(f, 0.16, "triangle", 0.1), i * 110));
+}
+
+function renderDevilFruits() {
+  const container = document.getElementById("df-list");
+  const label = document.getElementById("df-equipped-label");
+  if (!container || !label) return;
+
+  const active = PERMANENT_FRUITS.find((f) => f.id === state.activeFruit);
+  label.textContent = active ? `${active.icon} ${active.name}` : "Aucun";
+  container.innerHTML = "";
+
+  PERMANENT_FRUITS.forEach((f) => {
+    const owned = !!state.ownedFruits[f.id];
+    const isEquipped = state.activeFruit === f.id;
+    const btn = document.createElement("button");
+    btn.className = "df-btn" + (isEquipped ? " active" : "");
+    btn.disabled = !owned && state.berries < f.cost;
+    btn.innerHTML = `
+      <div><strong>${f.icon} ${f.name}</strong></div>
+      <div class="shop-meta">${f.desc}</div>
+      <div style="margin-top:4px;color:var(--gold);font-weight:700;">
+        ${isEquipped ? "Équipé ✓" : owned ? "Équiper" : formatNum(f.cost) + " ฿"}
+      </div>
+    `;
+    btn.addEventListener("click", () => {
+      if (!state.ownedFruits[f.id]) {
+        if (state.berries < f.cost) return;
+        state.berries -= f.cost;
+        state.ownedFruits[f.id] = true;
+        addLog(`🍇 Tu as mangé le ${f.name} !`);
+        showToast(`🍇 ${f.name} débloqué !`);
+      }
+      state.activeFruit = f.id;
+      playTone(760, 0.14, "sine", 0.1);
+      renderDevilFruits();
+      updateUI();
+    });
+    container.appendChild(btn);
+  });
+}
+
+function updateSkillButtons(now) {
+  const defs = [
+    { id: "skill-redhawk", key: "redhawk", label: "🔥 Red Hawk" },
+    { id: "skill-asura", key: "asura", label: "⚔️ Asura" },
+    { id: "skill-clima", key: "clima", label: "🌩️ Orage" }
+  ];
+  defs.forEach((d) => {
+    const btn = document.getElementById(d.id);
+    if (!btn) return;
+    const rem = Math.ceil((skillCooldowns[d.key] - now) / 1000);
+    if (rem > 0) {
+      btn.disabled = true;
+      btn.textContent = `${d.label} (${rem}s)`;
+    } else {
+      btn.disabled = false;
+      btn.textContent = d.label;
+    }
+  });
+}
+
+document.getElementById("skill-redhawk")?.addEventListener("click", () => {
+  const now = Date.now();
+  if (now < skillCooldowns.redhawk) return;
+  skillCooldowns.redhawk = now + 25000;
+  playTone(620, 0.2, "sawtooth", 0.1);
+  if (bossFight.active) {
+    const dmg = Math.max(50, getBaseBpc() * getBossDamageMultiplier() * 6);
+    bossFight.hp = Math.max(0, bossFight.hp - dmg);
+    showToast(`🔥 RED HAWK ! -${formatNum(dmg)} PV au Boss !`);
+    if (bossFight.hp <= 0) endBossFight(true);
+    else updateBossUI();
+  } else {
+    const gain = getBaseBpc() * 20;
+    state.berries += gain;
+    state.lifetimeBerries += gain;
+    showToast(`🔥 RED HAWK ! +${formatNum(gain)} ฿ !`);
+  }
+  updateUI();
+});
+
+document.getElementById("skill-asura")?.addEventListener("click", () => {
+  const now = Date.now();
+  if (now < skillCooldowns.asura) return;
+  skillCooldowns.asura = now + 35000;
+  asuraActiveUntil = now + 6000;
+  playTone(840, 0.18, "triangle", 0.1);
+  showToast("⚔️ ASURA ! 100% Coups Critiques pendant 6s !");
+  updateUI();
+});
+
+document.getElementById("skill-clima")?.addEventListener("click", () => {
+  const now = Date.now();
+  if (now < skillCooldowns.clima) return;
+  skillCooldowns.clima = now + 40000;
+  const gain = Math.max(100, getBaseBps() * 15 + getBaseBpc() * 15);
+  state.berries += gain;
+  state.lifetimeBerries += gain;
+  playTone(700, 0.2, "sine", 0.1);
+  showToast(`🌩️ ORAGE DE BERRIES ! +${formatNum(gain)} ฿ !`);
+  updateUI();
+});
+
+function spawnDenDenMushi() {
+  const container = document.getElementById("floating-events");
+  const snail = document.createElement("div");
+  snail.className = "devil-fruit-spawn";
+  snail.style.borderColor = "var(--gold)";
+  snail.title = "Den Den Mushi Doré ! Clique vite !";
+  snail.innerHTML = `<span style="font-size:2rem;">🐌</span>`;
+
+  snail.style.left = (80 + Math.random() * (window.innerWidth - 180)) + "px";
+  snail.style.top = (90 + Math.random() * (window.innerHeight - 200)) + "px";
+
+  snail.addEventListener("click", () => {
+    const bonus = Math.max(250, getBaseBps() * 25 + getBaseBpc() * 25);
+    state.berries += bonus;
+    state.lifetimeBerries += bonus;
+    playTone(980, 0.2, "triangle", 0.12);
+    addLog(`🐌 Den Den Mushi Doré ! Trésor caché : +${formatNum(bonus)} ฿ !`);
+    showToast(`🐌 Den Den Mushi Doré : +${formatNum(bonus)} ฿ !`);
+    snail.remove();
+    updateUI();
+  });
+
+  container.appendChild(snail);
+  setTimeout(() => { if (snail.parentNode) snail.remove(); }, 9000);
+}
+
+setInterval(() => {
+  if (Math.random() < 0.6) spawnDenDenMushi();
+}, 75000);
+
+function openWantedModal(info) {
+  document.getElementById("wanted-name").textContent = info.name;
+  document.getElementById("wanted-rank").textContent = info.rank;
+  document.getElementById("wanted-bounty").textContent = `฿ ${formatNum(info.bounty)} -`;
+  document.getElementById("wanted-extra").textContent =
+    `Fruit : ${info.fruit || "Aucun"} • Victoires PvP : ${info.pvpWins || 0}`;
+  document.getElementById("wanted-modal").classList.remove("hidden");
+}
+
+document.getElementById("btn-wanted")?.addEventListener("click", () => {
+  const active = PERMANENT_FRUITS.find((f) => f.id === state.activeFruit);
+  openWantedModal({
+    name: playerName,
+    rank: getRankTitle(),
+    bounty: state.lifetimeBerries,
+    fruit: active ? active.name : "Aucun",
+    pvpWins: state.pvpWins || 0
+  });
+});
+
+document.getElementById("btn-close-wanted")?.addEventListener("click", () => {
+  document.getElementById("wanted-modal").classList.add("hidden");
+});
+
+// ==========================================
+// MULTIJOUEUR, RAID, ALLIANCES & PVP (WebSocket)
 // ==========================================
 const NAME_KEY = "one_piece_clicker_name";
 let socket = null;
 let myPlayerId = null;
 let pendingChallengerId = null;
+let pendingChallengeBet = 0;
 let activePvpDuelId = null;
 let playerName = localStorage.getItem(NAME_KEY) || "Chapeau de Paille";
 
@@ -928,12 +1134,14 @@ function sendWs(payload) {
 }
 
 function syncProfileToServer() {
+  const active = PERMANENT_FRUITS.find((f) => f.id === state.activeFruit);
   sendWs({
     type: "update_profile",
     name: playerName,
     bounty: Math.floor(state.lifetimeBerries),
     rank: getRankTitle(),
-    island: ISLANDS[state.islandIndex].name
+    island: ISLANDS[state.islandIndex].name,
+    fruit: active ? active.name : "Aucun"
   });
 }
 
@@ -951,6 +1159,12 @@ function escapeHtml(str) {
   return String(str).replace(/[&<>"']/g, (m) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[m]));
 }
 
+function getSelectedBet() {
+  const val = document.getElementById("select-pvp-bet")?.value || "15pct";
+  if (val === "15pct") return Math.floor(state.berries * 0.15);
+  return Math.min(Math.floor(state.berries), Number(val) || 0);
+}
+
 function renderOnlinePlayers(list) {
   const container = document.getElementById("multi-players-list");
   if (!container) return;
@@ -961,20 +1175,66 @@ function renderOnlinePlayers(list) {
     const row = document.createElement("div");
     row.className = "multi-player-row" + (isMe ? " me" : "");
     row.innerHTML = `
-      <div>
-        <div><strong>#${idx + 1} ${escapeHtml(p.name)}</strong> ${isMe ? "(Toi)" : ""}</div>
+      <div style="cursor:pointer" data-wanted-idx="${idx}" title="Voir l'affiche Wanted">
+        <div><strong>#${idx + 1} ${escapeHtml(p.name)}</strong> ${p.alliance ? `[${escapeHtml(p.alliance)}]` : ""} ${isMe ? "(Toi)" : ""}</div>
         <div class="shop-meta">${escapeHtml(p.rank)} • ${escapeHtml(p.island)} • ${formatNum(p.bounty)} ฿</div>
       </div>
       ${isMe ? "" : `<button class="btn-buy" data-challenge="${p.id}" ${p.inDuel || activePvpDuelId ? "disabled" : ""}>${p.inDuel ? "En duel" : "⚔️ Défier"}</button>`}
     `;
+    row.querySelector("[data-wanted-idx]").addEventListener("click", () => openWantedModal(p));
     container.appendChild(row);
   });
 
   container.querySelectorAll("button[data-challenge]").forEach((btn) => {
     btn.addEventListener("click", () => {
       const targetId = Number(btn.dataset.challenge);
-      sendWs({ type: "challenge", targetId });
-      showToast("⚔️ Défi PvP envoyé !");
+      const bet = getSelectedBet();
+      sendWs({ type: "challenge", targetId, bet });
+      showToast(`⚔️ Défi PvP envoyé (Mise : ${formatNum(bet)} ฿) !`);
+    });
+  });
+}
+
+function renderPersistentLeaderboard(list) {
+  const container = document.getElementById("persistent-leaderboard");
+  if (!container || !Array.isArray(list)) return;
+  container.innerHTML = "";
+  list.forEach((p, idx) => {
+    const row = document.createElement("div");
+    row.className = "multi-player-row";
+    row.style.cursor = "pointer";
+    row.innerHTML = `
+      <div><strong>#${idx + 1} ${escapeHtml(p.name)}</strong> ${p.alliance ? `[${escapeHtml(p.alliance)}]` : ""}</div>
+      <div class="shop-meta">${formatNum(p.bounty)} ฿ • 🏆 ${p.pvpWins || 0}</div>
+    `;
+    row.addEventListener("click", () => openWantedModal(p));
+    container.appendChild(row);
+  });
+}
+
+function renderAlliances(list) {
+  const container = document.getElementById("multi-alliances-list");
+  if (!container || !Array.isArray(list)) return;
+  container.innerHTML = "";
+  list.forEach((a) => {
+    const row = document.createElement("div");
+    row.className = "multi-player-row" + (myAlliance === a.name ? " me" : "");
+    row.innerHTML = `
+      <div>
+        <div><strong>🏴‍☠️ ${escapeHtml(a.name)}</strong> (${a.count} membre${a.count > 1 ? "s" : ""})</div>
+        <div class="shop-meta">Prime totale : ${formatNum(a.totalBounty)} ฿</div>
+      </div>
+      <button class="btn-buy" data-join-all="${escapeHtml(a.name)}" ${myAlliance === a.name ? "disabled" : ""}>${myAlliance === a.name ? "Membre ✓" : "Rejoindre"}</button>
+    `;
+    container.appendChild(row);
+  });
+
+  container.querySelectorAll("button[data-join-all]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const aName = btn.dataset.joinAll;
+      myAlliance = aName;
+      sendWs({ type: "alliance_join", name: aName });
+      showToast(`🤝 Tu as rejoint l'alliance ${aName} (+10% BPS) !`);
     });
   });
 }
@@ -999,13 +1259,10 @@ function connectMulti() {
   socket.addEventListener("close", () => {
     setMultiStatus(false);
     activePvpDuelId = null;
-    const arena = document.getElementById("pvp-arena");
-    if (arena) arena.classList.add("hidden");
+    document.getElementById("pvp-arena")?.classList.add("hidden");
   });
 
-  socket.addEventListener("error", () => {
-    setMultiStatus(false);
-  });
+  socket.addEventListener("error", () => setMultiStatus(false));
 
   socket.addEventListener("message", (ev) => {
     let msg;
@@ -1020,14 +1277,18 @@ function connectMulti() {
       syncProfileToServer();
     } else if (msg.type === "players_update") {
       renderOnlinePlayers(msg.players);
+      renderPersistentLeaderboard(msg.topLeaderboard);
+    } else if (msg.type === "alliances_update") {
+      renderAlliances(msg.alliances);
     } else if (msg.type === "chat") {
       appendChatLine(msg.sender, msg.text);
     } else if (msg.type === "error") {
       showToast("⚠️ " + msg.message);
     } else if (msg.type === "challenge_received") {
       pendingChallengerId = msg.fromId;
+      pendingChallengeBet = msg.bet || 0;
       document.getElementById("pvp-invite-text").textContent =
-        `⚔️ ${msg.fromName} (Prime : ${formatNum(msg.fromBounty)} ฿) te défie en duel PvP !`;
+        `⚔️ ${msg.fromName} (${formatNum(msg.fromBounty)} ฿) te défie ! Mise : ${formatNum(pendingChallengeBet)} ฿`;
       document.getElementById("pvp-invite-box").classList.remove("hidden");
       showToast(`⚔️ Défi PvP reçu de ${msg.fromName} !`);
       playTone(640, 0.18, "triangle", 0.1);
@@ -1048,27 +1309,54 @@ function connectMulti() {
       document.getElementById("pvp-opp-score").textContent = formatNum(msg.oppScore);
       document.getElementById("pvp-timer").textContent = `${msg.timeLeft.toFixed(1)}s`;
       const total = msg.myScore + msg.oppScore;
-      const pct = total > 0 ? (msg.myScore / total) * 100 : 50;
-      document.getElementById("pvp-bar").style.width = pct + "%";
+      document.getElementById("pvp-bar").style.width = (total > 0 ? (msg.myScore / total) * 100 : 50) + "%";
     } else if (msg.type === "duel_end") {
       activePvpDuelId = null;
       document.getElementById("pvp-arena").classList.add("hidden");
+      const opeMult = state.activeFruit === "ope" ? 1.25 : 1;
+      const baseStake = msg.bet > 0 ? msg.bet : Math.max(500, Math.floor(state.berries * 0.15));
       if (msg.winnerId === null) {
         showToast(`🤝 Égalité contre ${msg.oppName} !`);
         addLog(`🤝 Duel PvP : égalité contre ${msg.oppName}.`);
       } else if (msg.winnerId === msg.myId) {
-        const gain = Math.max(500, Math.floor(state.berries * 0.15));
+        const gain = Math.floor(baseStake * opeMult);
         state.berries += gain;
         state.lifetimeBerries += gain;
+        state.pvpWins = (state.pvpWins || 0) + 1;
         playTone(820, 0.25, "triangle", 0.12);
         showToast(`🏆 Victoire PvP contre ${msg.oppName} ! +${formatNum(gain)} ฿`);
         addLog(`🏆 Victoire PvP contre ${msg.oppName} ! +${formatNum(gain)} ฿`);
       } else {
-        const loss = Math.floor(state.berries * 0.15);
+        const loss = Math.min(Math.floor(state.berries), baseStake);
         state.berries = Math.max(0, state.berries - loss);
         playTone(180, 0.25, "sawtooth", 0.1);
         showToast(`💀 Défaite PvP contre ${msg.oppName} ! -${formatNum(loss)} ฿`);
         addLog(`💀 Défaite PvP contre ${msg.oppName} (-${formatNum(loss)} ฿).`);
+      }
+      updateUI();
+    } else if (msg.type === "raid_start") {
+      document.getElementById("raid-idle-text").classList.add("hidden");
+      document.getElementById("raid-active-view").classList.remove("hidden");
+      document.getElementById("raid-boss-name").textContent = msg.name;
+      document.getElementById("raid-timer").textContent = `${msg.timeLeft.toFixed(1)}s`;
+      document.getElementById("raid-hp-text").textContent = `${formatNum(msg.hp)} / ${formatNum(msg.maxHp)}`;
+      document.getElementById("raid-hp-bar").style.width = `${(msg.hp / msg.maxHp) * 100}%`;
+    } else if (msg.type === "raid_state") {
+      document.getElementById("raid-timer").textContent = `${msg.timeLeft.toFixed(1)}s`;
+      document.getElementById("raid-hp-text").textContent = `${formatNum(msg.hp)} / ${formatNum(msg.maxHp)}`;
+      document.getElementById("raid-hp-bar").style.width = `${(msg.hp / msg.maxHp) * 100}%`;
+    } else if (msg.type === "raid_end") {
+      document.getElementById("raid-active-view").classList.add("hidden");
+      document.getElementById("raid-idle-text").classList.remove("hidden");
+      if (msg.victory) {
+        const reward = Math.floor(msg.reward * (1 + state.poneglyphs * 0.10));
+        state.berries += reward;
+        state.lifetimeBerries += reward;
+        playTone(880, 0.25, "triangle", 0.12);
+        showToast(`🏆 Raid ${msg.name} vaincu ! +${formatNum(reward)} ฿ !`);
+        addLog(`🏆 Raid Mondial : ${msg.name} vaincu ! +${formatNum(reward)} ฿`);
+      } else {
+        showToast(`💨 Le Raid ${msg.name} s'est échappé...`);
       }
       updateUI();
     }
@@ -1088,7 +1376,7 @@ document.getElementById("btn-save-name")?.addEventListener("click", () => {
 
 document.getElementById("btn-accept-pvp")?.addEventListener("click", () => {
   if (!pendingChallengerId) return;
-  sendWs({ type: "challenge_response", fromId: pendingChallengerId, accept: true });
+  sendWs({ type: "challenge_response", fromId: pendingChallengerId, accept: true, bet: pendingChallengeBet });
   pendingChallengerId = null;
   document.getElementById("pvp-invite-box").classList.add("hidden");
 });
@@ -1106,6 +1394,34 @@ document.getElementById("btn-pvp-hit")?.addEventListener("click", (e) => {
   sendWs({ type: "duel_hit", duelId: activePvpDuelId, power });
   playTone(460 + Math.random() * 120, 0.05, "square", 0.07);
   spawnFloatingText(e.clientX, e.clientY - 10, `⚔️ +${formatNum(power)}`, true);
+});
+
+document.getElementById("btn-start-raid")?.addEventListener("click", () => {
+  sendWs({ type: "raid_start_req" });
+});
+
+document.getElementById("btn-raid-hit")?.addEventListener("click", (e) => {
+  const power = Math.max(10, Math.floor(getBaseBpc() * getBossDamageMultiplier()));
+  sendWs({ type: "raid_hit", power });
+  playTone(360 + Math.random() * 100, 0.05, "square", 0.07);
+  spawnFloatingText(e.clientX, e.clientY - 10, `💥 -${formatNum(power)}`, true);
+});
+
+document.getElementById("btn-join-alliance")?.addEventListener("click", () => {
+  const input = document.getElementById("input-alliance-name");
+  const val = input.value.trim();
+  if (!val) return;
+  myAlliance = val.slice(0, 18);
+  sendWs({ type: "alliance_join", name: myAlliance });
+  showToast(`🤝 Alliance ${myAlliance} rejointe (+10% BPS) !`);
+  input.value = "";
+});
+
+document.getElementById("btn-leave-alliance")?.addEventListener("click", () => {
+  if (!myAlliance) return;
+  myAlliance = "";
+  sendWs({ type: "alliance_leave" });
+  showToast("🚪 Tu as quitté ton alliance.");
 });
 
 document.getElementById("btn-send-chat")?.addEventListener("click", () => {

@@ -917,6 +917,219 @@ button:disabled {
   gap: 4px;
 }
 
+/* COMPÉTENCES ACTIVES */
+.skills-box {
+  width: 100%;
+  background: rgba(0, 0, 0, 0.25);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 12px;
+  padding: 10px 12px;
+}
+
+.skills-title {
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: var(--gold);
+  margin-bottom: 8px;
+}
+
+.skills-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+}
+
+.skill-btn {
+  background: linear-gradient(135deg, rgba(255, 200, 87, 0.18), rgba(230, 57, 70, 0.22));
+  border: 1px solid rgba(255, 200, 87, 0.4);
+  color: var(--text-main);
+  border-radius: 8px;
+  padding: 8px 4px;
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+
+/* FRUITS DU DÉMON PERMANENTS */
+.devil-fruit-picker {
+  background: rgba(181, 101, 247, 0.1);
+  border: 1px solid rgba(181, 101, 247, 0.35);
+  border-radius: 12px;
+  padding: 10px;
+  margin-bottom: 12px;
+}
+
+.df-picker-header {
+  display: flex;
+  justify-content: space-between;
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: var(--purple);
+  margin-bottom: 8px;
+}
+
+.df-equipped {
+  color: var(--gold-bright);
+}
+
+.df-list {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+}
+
+.df-btn {
+  background: rgba(0, 0, 0, 0.35);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  color: var(--text-main);
+  border-radius: 8px;
+  padding: 7px;
+  font-size: 0.74rem;
+  text-align: left;
+}
+
+.df-btn.active {
+  border-color: var(--purple);
+  background: rgba(181, 101, 247, 0.25);
+}
+
+/* RAID MONDIAL & MISE PVP */
+.raid-card {
+  background: rgba(230, 57, 70, 0.12);
+  border: 1px solid rgba(230, 57, 70, 0.45);
+  border-radius: 10px;
+  padding: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.raid-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 0.84rem;
+  font-weight: 700;
+  color: #ff8fa3;
+}
+
+.raid-hp-text {
+  font-size: 0.75rem;
+  text-align: right;
+  color: var(--text-muted);
+}
+
+.multi-bet-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 0.8rem;
+}
+
+.multi-bet-row select {
+  background: rgba(0, 0, 0, 0.45);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  color: var(--text-main);
+  border-radius: 8px;
+  padding: 5px 8px;
+}
+
+/* AFFICHE WANTED */
+.wanted-modal {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.75);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 200;
+  backdrop-filter: blur(4px);
+}
+
+.wanted-poster {
+  position: relative;
+  width: 310px;
+  background: linear-gradient(160deg, #f3dfb8, #d8b982);
+  color: #2b1d0e;
+  border: 6px solid #4a3219;
+  border-radius: 8px;
+  padding: 18px 16px;
+  text-align: center;
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.8);
+  font-family: Georgia, serif;
+}
+
+.wanted-close {
+  position: absolute;
+  top: 6px;
+  right: 8px;
+  background: transparent;
+  color: #4a3219;
+  font-size: 1.1rem;
+  font-weight: 900;
+}
+
+.wanted-title {
+  font-size: 2.3rem;
+  font-weight: 900;
+  letter-spacing: 5px;
+  border-bottom: 2px solid #4a3219;
+}
+
+.wanted-sub {
+  font-size: 0.85rem;
+  font-weight: 800;
+  letter-spacing: 3px;
+  margin: 4px 0 10px;
+}
+
+.wanted-avatar-frame {
+  width: 150px;
+  height: 150px;
+  margin: 0 auto 10px;
+  border: 3px solid #4a3219;
+  overflow: hidden;
+  background: #111;
+}
+
+.wanted-avatar-frame img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.wanted-name {
+  font-size: 1.25rem;
+  font-weight: 900;
+  text-transform: uppercase;
+}
+
+.wanted-rank {
+  font-size: 0.85rem;
+  font-style: italic;
+  margin-bottom: 6px;
+}
+
+.wanted-bounty {
+  font-size: 1.35rem;
+  font-weight: 900;
+  color: #7c1c1c;
+  margin-bottom: 6px;
+}
+
+.wanted-extra {
+  font-size: 0.74rem;
+  font-family: "Segoe UI", sans-serif;
+  margin-bottom: 8px;
+}
+
+.wanted-marine {
+  font-size: 0.9rem;
+  font-weight: 900;
+  letter-spacing: 4px;
+  border-top: 2px solid #4a3219;
+  padding-top: 6px;
+}
+
 /* FLOATING TEXT & DEVIL FRUIT */
 .floating-text {
   position: fixed;
