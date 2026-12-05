@@ -128,13 +128,21 @@ const ISLANDS = [
 
 const RANKS = [
   { bounty: 0, title: "Moussaillon" },
-  { bounty: 1000, title: "Pirate d'East Blue" },
-  { bounty: 15000, title: "Supernova" },
-  { bounty: 150000, title: "Capitaine Redouté" },
-  { bounty: 1500000, title: "Grand Corsaire" },
-  { bounty: 20000000, title: "Commandant Yonko" },
-  { bounty: 150000000, title: "Empereur (Yonko)" },
-  { bounty: 1000000000, title: "Roi des Pirates" }
+  { bounty: 500, title: "Matelot d'East Blue" },
+  { bounty: 3000, title: "Pirate d'East Blue" },
+  { bounty: 20000, title: "Flibustier de Grand Line" },
+  { bounty: 100000, title: "Supernova" },
+  { bounty: 500000, title: "Capitaine Redouté" },
+  { bounty: 2500000, title: "Pirate de la Pire Génération" },
+  { bounty: 15000000, title: "Grand Corsaire (Shichibukai)" },
+  { bounty: 80000000, title: "As du Nouveau Monde" },
+  { bounty: 400000000, title: "Commandant Yonko" },
+  { bounty: 1500000000, title: "Cinquième Empereur" },
+  { bounty: 5000000000, title: "Empereur (Yonko)" },
+  { bounty: 25000000000, title: "Légende Vivante" },
+  { bounty: 100000000000, title: "Roi des Pirates" },
+  { bounty: 500000000000, title: "Héritier de Joy Boy" },
+  { bounty: 2500000000000, title: "Dieu du Soleil (Nika)" }
 ];
 
 const CREW_DATA = [
