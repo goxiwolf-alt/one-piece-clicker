@@ -36,6 +36,14 @@ const ISLANDS = [
     ]
   },
   {
+    name: "Reverse Mountain", sea: "Entrée de Grand Line", icon: "⛰️", cost: 50000, mult: 1.75,
+    desc: "La montagne aux courants inversés et la baleine Laboon.",
+    bosses: [
+      { name: "Mr. 9 & Miss Wednesday", hp: 42000, reward: 17000 },
+      { name: "Laboon la Baleine", hp: 62000, reward: 26000 }
+    ]
+  },
+  {
     name: "Île de Drum", sea: "Grand Line", icon: "❄️", cost: 95000, mult: 1.9,
     desc: "Le royaume hivernal aux sommets enneigés.",
     bosses: [
@@ -76,6 +84,14 @@ const ISLANDS = [
     ]
   },
   {
+    name: "Thriller Bark", sea: "Triangle de Florian", icon: "🦇", cost: 72000000, mult: 5.2,
+    desc: "Le navire-île hanté noyé dans le brouillard éternel.",
+    bosses: [
+      { name: "Perona", hp: 32000000, reward: 13000000 },
+      { name: "Gecko Moria", hp: 50000000, reward: 22000000 }
+    ]
+  },
+  {
     name: "Archipel Sabaody", sea: "Grand Line", icon: "🫧", cost: 140000000, mult: 6.0,
     desc: "Les bulles de résine aux portes du Nouveau Monde.",
     bosses: [
@@ -89,6 +105,22 @@ const ISLANDS = [
     bosses: [
       { name: "Vice-Amiral Garp", hp: 220000000, reward: 85000000 },
       { name: "Amiral Akainu", hp: 460000000, reward: 190000000, isLogia: true }
+    ]
+  },
+  {
+    name: "Île des Hommes-Poissons", sea: "Fonds Marins", icon: "🧜", cost: 1300000000, mult: 9.2,
+    desc: "À 10 000 mètres sous la surface, sous Red Line.",
+    bosses: [
+      { name: "Vander Decken IX", hp: 520000000, reward: 210000000 },
+      { name: "Hody Jones", hp: 780000000, reward: 340000000 }
+    ]
+  },
+  {
+    name: "Punk Hazard", sea: "Mer de Feu & Glace", icon: "🧪", cost: 2100000000, mult: 10.2,
+    desc: "L'île scindée entre flammes éternelles et blizzard.",
+    bosses: [
+      { name: "Monet", hp: 850000000, reward: 350000000, isLogia: true },
+      { name: "César Clown", hp: 1200000000, reward: 520000000, isLogia: true }
     ]
   },
   {
@@ -114,6 +146,14 @@ const ISLANDS = [
     bosses: [
       { name: "King l'Incendie", hp: 38000000000, reward: 15000000000 },
       { name: "Kaido aux Cent Bêtes", hp: 82000000000, reward: 34000000000 }
+    ]
+  },
+  {
+    name: "Egghead", sea: "Île du Futur", icon: "🤖", cost: 220000000000, mult: 25.5,
+    desc: "Le laboratoire ultra-technologique du Dr. Vegapunk.",
+    bosses: [
+      { name: "Séraphin S-Hawk", hp: 110000000000, reward: 44000000000 },
+      { name: "Saint Jaygarcia Saturn", hp: 165000000000, reward: 68000000000 }
     ]
   },
   {
@@ -943,9 +983,17 @@ addLog("🏴‍☠️ À l'abordage ! Clique sur le coffre pour amasser des Berr
 function playSeaFanfare(sea) {
   const notes = {
     "East Blue": [523, 659],
+    "Entrée de Grand Line": [554, 698],
     "Grand Line": [587, 740],
     "Île Céleste": [659, 880],
-    "Nouveau Monde": [440, 554, 659]
+    "Île Judiciaire": [494, 659],
+    "Triangle de Florian": [392, 466, 587],
+    "Quartier Général": [440, 587, 740],
+    "Fonds Marins": [349, 440, 523],
+    "Mer de Feu & Glace": [415, 554, 659],
+    "Nouveau Monde": [440, 554, 659],
+    "Île du Futur": [587, 784, 987],
+    "Fin de Grand Line": [523, 659, 784, 1046]
   };
   const seq = notes[sea] || [523, 659];
   seq.forEach((f, i) => setTimeout(() => playTone(f, 0.16, "triangle", 0.1), i * 110));
